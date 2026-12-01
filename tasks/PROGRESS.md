@@ -13,6 +13,7 @@
 | `04` | [Pha 3: Ablation Study (100% Dataset)](04-phase3-ablation-study.md) | `DONE` | Đã hoàn tất 100% trên cả `MBM` (44) & `FSC-147 test` (1,190) — bảng tổng hợp tại [ablation-tables.md](ablation-tables.md) |
 | `05` | [Pha 4: Benchmark chính (2 Track)](05-phase4-main-benchmark.md) | `DONE` | Đã có đủ Baseline vs Ours (`+ SDES` thắng trên `FSC-147`: `16.35/87.88`; `MBM`: Baseline `19.59/37.11`) |
 | `06` | [Pha 5: Phân tích & Báo cáo / GDocs](06-phase5-report-and-gdocs.md) | `NEXT` | Tổng hợp số liệu, đối chiếu ảnh `stage_samples`, cập nhật Google Doc & viết báo cáo |
+| `07` | [Pha 6: Web Demo Thuyết trình (EC2 T4)](07-phase6-presentation-demo.md) | `READY_FOR_EC2_TEST` | Đã code `demo_app.py` (Gradio + 4 bước trực quan + Compare Both); chờ push & test EC2 T4 |
 | `ref` | [EC2 Datasets & Run Cheatsheet](ec2-setup.md) | `ACTIVE_REF` | Lệnh `tmux`, tải `MBM`/`VGG`/`CARPK` lên EC2, `ec2_idle_stop.sh`, `scp` output |
 
 ---
@@ -34,9 +35,13 @@
 | EC2 (`mbm_gh_clipfix`) | `MBM` (44) | `CounTR`, GitHub base + `CLIP Fix` (`MaskCLIP + No-Crop + fix`) | 27.4356 | 44.1526 | 13.300s/img |
 | EC2 (`mbm_gh_clipfix_sdes`) | `MBM` (44) | `CounTR`, GitHub base + `CLIP Fix + SDES` | 33.0592 | 54.6344 | 12.223s/img |
 | Colab (`mbm_gh_raw_1sim_mdfce0`) | `MBM` (44) | `CounTR`, GitHub base + `MD-FCE (g=0.0)` riêng lẻ | 19.7784 | 37.2569 | 17.104s/img |
+| Colab (`mbm_gh_raw_1sim_sammsc`, L4) | `MBM` (44) | `CounTR`, GitHub base + `SAM-MSC` (`fallback=3/44`) | 11.8006 | 18.7263 | 10.860s/img |
+| **Colab (`mbm_gh_raw_1sim_sdes_sammsc`, L4)** | **`MBM` (44)** | **`CounTR`, GitHub base + `SDES + SAM-MSC` (`fallback=7/44`)** | **`11.6637`** | **`18.6789`** | **`8.058s/img`** |
 | EC2 (`mbm_gh_clipfix_sdes_mdfce0`) | `MBM` (44) | `CounTR`, GitHub base + `CLIP Fix + SDES + MD-FCE (g=0.0)` | 35.2233 | 56.5361 | 11.773s/img |
 | **EC2 (`baseline_fsc147_test_indomain_github`)** | **`FSC-147 test` (1190)** | **`DSALVANet` in-domain, GitHub Default (`0.20/80/fix=False/raw`)** | `16.7000` | `90.6302` | 12.924s/img |
-| **EC2 (`ablation_fsc147_sdes`)** | **`FSC-147 test` (1190)** | **`DSALVANet` in-domain, GitHub base + `SDES`** | **`16.3496`** | **`87.8786`** | **`10.152s/img`** |
+| **EC2 (`ablation_fsc147_sdes`)** | **`FSC-147 test` (1190)** | **`DSALVANet` in-domain, GitHub base + `SDES`** | **`16.3496`** | **`87.8786`** | `10.152s/img` |
+| EC2 (`ablation_fsc147_sammsc`) | `FSC-147 test` (1190) | `DSALVANet` in-domain, GitHub base + `SAM-MSC` (`fallback=16/1190`) | `16.6664` | `91.0198` | `11.510s/img` |
+| **EC2 (`ablation_fsc147_sdes_sammsc`)** | **`FSC-147 test` (1190)** | **`DSALVANet` in-domain, GitHub base + `SDES + SAM-MSC` (`fallback=11/1190`)** | `16.4563` | `89.6598` | **`7.867s/img`** |
 | EC2 (`ablation_fsc147_clipfix`) | `FSC-147 test` (1190) | `DSALVANet` in-domain, GitHub base + `CLIP Fix` (`MaskCLIP + No-Crop + fix`) | 17.5866 | 113.1749 | 13.527s/img |
 | EC2 (`ablation_fsc147_clipfix_sdes`) | `FSC-147 test` (1190) | `DSALVANet` in-domain, GitHub base + `CLIP Fix + SDES` | 17.6168 | 110.1464 | **9.624s/img** |
 | EC2 (`baseline_fsc147_test_cross_github`) | `FSC-147 test` (1190) | `CounTR (CARPK.pth)` cross-domain, GitHub Default *(bỏ chạy tiếp Ours)* | 21.8700 | 112.2941 | 12.527s/img |
