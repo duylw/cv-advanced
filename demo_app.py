@@ -77,25 +77,26 @@ _CUSTOM_CSS = """
     margin-bottom: 10px;
 }
 .cz-kpi-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: #111827 !important;
+    border: 1px solid #334155 !important;
     border-radius: 14px;
     padding: 16px 20px;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 .cz-kpi-card.ours {
-    border-left: 5px solid #2563eb;
-    background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+    border-left: 5px solid #3b82f6 !important;
+    background: linear-gradient(135deg, #0f172a 0%, #172554 100%) !important;
 }
 .cz-kpi-card.base {
-    border-left: 5px solid #64748b;
+    border-left: 5px solid #94a3b8 !important;
+    background: #1e293b !important;
 }
 .cz-kpi-label {
-    font-size: 0.80rem;
-    font-weight: 700;
+    font-size: 0.78rem !important;
+    font-weight: 700 !important;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #64748b;
+    letter-spacing: 0.06em;
+    color: #94a3b8 !important;
     margin-bottom: 4px;
 }
 .cz-kpi-value-row {
@@ -105,20 +106,21 @@ _CUSTOM_CSS = """
     gap: 12px;
 }
 .cz-kpi-value {
-    font-size: 2.6rem;
-    font-weight: 800;
+    font-size: 2.7rem !important;
+    font-weight: 800 !important;
     line-height: 1.05;
-    color: #0f172a;
+    color: #f8fafc !important;
 }
 .cz-kpi-card.ours .cz-kpi-value {
-    color: #1d4ed8;
+    color: #60a5fa !important;
 }
 .cz-kpi-time {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #475569;
-    background: #f1f5f9;
-    padding: 3px 10px;
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+    color: #e2e8f0 !important;
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    padding: 3px 11px;
     border-radius: 999px;
 }
 .cz-pills {
@@ -128,16 +130,18 @@ _CUSTOM_CSS = """
     margin-top: 10px;
 }
 .cz-pill {
-    font-size: 0.76rem;
-    font-weight: 600;
-    color: #334155;
-    background: #f1f5f9;
+    font-size: 0.76rem !important;
+    font-weight: 600 !important;
+    color: #e2e8f0 !important;
+    background: rgba(255, 255, 255, 0.10) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     padding: 3px 9px;
     border-radius: 8px;
 }
 .cz-pill.accent {
-    background: #dbeafe;
-    color: #1e40af;
+    background: rgba(59, 130, 246, 0.28) !important;
+    border-color: rgba(96, 165, 250, 0.45) !important;
+    color: #bfdbfe !important;
 }
 .cz-error {
     background: #fef2f2;
