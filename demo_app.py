@@ -1,6 +1,7 @@
 """Interactive Gradio Web Demo for CountZES / CountZES+ (SDES + SAM-MSC)."""
 
 import argparse
+import html
 import os
 import tempfile
 import threading
@@ -27,6 +28,155 @@ _GPU_LOCK = threading.Lock()
 _MODELS: Optional[Dict[str, object]] = None
 _ACTIVE_FSOC: Optional[str] = None
 _CONFIG: Dict[str, object] = {}
+
+_CUSTOM_CSS = """
+<style>
+.cz-header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1d4ed8 100%);
+    color: #f8fafc;
+    padding: 18px 24px;
+    border-radius: 14px;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+}
+.cz-title {
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0;
+    color: #ffffff;
+}
+.cz-sub {
+    font-size: 0.92rem;
+    color: #cbd5e1;
+    margin-top: 4px;
+}
+.cz-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.cz-badge {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #f1f5f9;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+.cz-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.cz-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+.cz-kpi-card.ours {
+    border-left: 5px solid #2563eb;
+    background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%);
+}
+.cz-kpi-card.base {
+    border-left: 5px solid #64748b;
+}
+.cz-kpi-label {
+    font-size: 0.80rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 4px;
+}
+.cz-kpi-value-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+.cz-kpi-value {
+    font-size: 2.6rem;
+    font-weight: 800;
+    line-height: 1.05;
+    color: #0f172a;
+}
+.cz-kpi-card.ours .cz-kpi-value {
+    color: #1d4ed8;
+}
+.cz-kpi-time {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #475569;
+    background: #f1f5f9;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+.cz-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+.cz-pill {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #334155;
+    background: #f1f5f9;
+    padding: 3px 9px;
+    border-radius: 8px;
+}
+.cz-pill.accent {
+    background: #dbeafe;
+    color: #1e40af;
+}
+.cz-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    padding: 14px 18px;
+    border-radius: 12px;
+    font-size: 0.92rem;
+}
+</style>
+"""
+
+_HEADER_HTML = (
+    _CUSTOM_CSS
+    + """
+<div class="cz-header">
+  <div>
+    <div class="cz-title">CountZES+</div>
+    <div class="cz-sub">Zero-Shot Object Counting &nbsp;·&nbsp; DAE → DGE → FCE</div>
+  </div>
+  <div class="cz-badges">
+    <span class="cz-badge">Training-Free</span>
+    <span class="cz-badge">SDES + SAM-MSC</span>
+  </div>
+</div>
+"""
+)
+
+_EMPTY_KPI_HTML = """
+<div class="cz-kpi-grid">
+  <div class="cz-kpi-card ours">
+    <div class="cz-kpi-label">Predicted Count</div>
+    <div class="cz-kpi-value-row">
+      <div class="cz-kpi-value">—</div>
+      <div class="cz-kpi-time">Ready</div>
+    </div>
+  </div>
+</div>
+"""
 
 
 def _build_demo_args(
@@ -123,7 +273,13 @@ def _ensure_counter_loaded(fsoc: str) -> None:
     _ACTIVE_FSOC = fsoc
 
 
-def _draw_box(img: np.ndarray, box, color: Tuple[int, int, int], label: Optional[str] = None, thickness: int = 2) -> None:
+def _draw_box(
+    img: np.ndarray,
+    box,
+    color: Tuple[int, int, int],
+    label: Optional[str] = None,
+    thickness: int = 2,
+) -> None:
     if box is None or len(box) != 4:
         return
     x0, y0, x1, y1 = [int(v) for v in box]
@@ -141,17 +297,18 @@ def _draw_box(img: np.ndarray, box, color: Tuple[int, int, int], label: Optional
         )
 
 
-def _overlay_heatmap(img_rgb: np.ndarray, scalar_map: Optional[np.ndarray], alpha: float = 0.45) -> np.ndarray:
+def _overlay_heatmap(
+    img_rgb: np.ndarray, scalar_map: Optional[np.ndarray], alpha: float = 0.45
+) -> np.ndarray:
     if scalar_map is None:
         return img_rgb.copy()
     m = scalar_map.astype(np.float32)
     m_min, m_max = float(m.min()), float(m.max())
-    if m_max > m_min:
-        m_norm = (m - m_min) / (m_max - m_min)
-    else:
-        m_norm = np.zeros_like(m)
+    m_norm = (m - m_min) / (m_max - m_min) if m_max > m_min else np.zeros_like(m)
     if m_norm.shape[:2] != img_rgb.shape[:2]:
-        m_norm = cv2.resize(m_norm, (img_rgb.shape[1], img_rgb.shape[0]), interpolation=cv2.INTER_LINEAR)
+        m_norm = cv2.resize(
+            m_norm, (img_rgb.shape[1], img_rgb.shape[0]), interpolation=cv2.INTER_LINEAR
+        )
     heat_bgr = cv2.applyColorMap((m_norm * 255.0).astype(np.uint8), cv2.COLORMAP_JET)
     heat_rgb = cv2.cvtColor(heat_bgr, cv2.COLOR_BGR2RGB)
     blended = (1.0 - alpha) * img_rgb.astype(np.float32) + alpha * heat_rgb.astype(np.float32)
@@ -162,23 +319,24 @@ def _render_step_images(
     dbg: Dict[str, object],
     vis_output_bgr: np.ndarray,
     pred_count,
-    class_name: str,
 ) -> List[Tuple[np.ndarray, str]]:
-    """Build 4 clean RGB images showing Stage 1 (DAE), Stage 2 (DGE), Stage 3 (FCE), and Final Output."""
+    """Build 4 clean RGB step images with concise captions for Gallery display."""
     img_rgb: np.ndarray = dbg["img_rgb"]
 
-    # Step 1: Stage 1 (DAE) - CLIP similarity + GDINO boxes + SSES mask + DAE
+    # Step 1: Stage 1 (DAE)
     s1_vis = _overlay_heatmap(img_rgb, dbg.get("sim_clip"), alpha=0.35)
     if dbg.get("dae_mask") is not None:
         mask_bool = np.asarray(dbg["dae_mask"], dtype=bool)
         if mask_bool.shape[:2] == s1_vis.shape[:2]:
-            s1_vis[mask_bool] = (0.65 * s1_vis[mask_bool] + 0.35 * np.array([0, 255, 0])).astype(np.uint8)
-    for b, c in zip(dbg.get("gdino_boxes", []), dbg.get("gdino_confs", [])):
-        _draw_box(s1_vis, b, (255, 220, 0), f"{c:.2f}", 1)
+            s1_vis[mask_bool] = (
+                0.65 * s1_vis[mask_bool] + 0.35 * np.array([0, 255, 0])
+            ).astype(np.uint8)
+    for b in dbg.get("gdino_boxes", []):
+        _draw_box(s1_vis, b, (255, 220, 0), None, 1)
     _draw_box(s1_vis, dbg.get("dae"), (0, 255, 0), "DAE", 3)
-    s1_cap = f"Step 1 — DAE ('{class_name}'): {len(dbg.get('gdino_boxes', []))} GDINO boxes -> DAE (green)"
+    s1_cap = f"1. DAE · {len(dbg.get('gdino_boxes', []))} dets"
 
-    # Step 2: Stage 2 (DGE) - Density(DAE) + P2P prompts + SDES candidates + DGE
+    # Step 2: Stage 2 (DGE)
     s2_vis = _overlay_heatmap(img_rgb, dbg.get("density_stage2"), alpha=0.45)
     for pt in dbg.get("point_prompts_stage2", []):
         cv2.circle(s2_vis, (int(pt[0]), int(pt[1])), 4, (255, 255, 255), -1)
@@ -188,25 +346,24 @@ def _render_step_images(
     _draw_box(s2_vis, dbg.get("dge"), (0, 120, 255), "DGE", 3)
     pre_n = dbg.get("single1_pre_sdes_n", len(dbg.get("single_instance_boxes1", [])))
     post_n = len(dbg.get("single_instance_boxes1", []))
-    s2_tag = f"SDES {pre_n}->{post_n}, " if dbg.get("sdes", False) else ""
-    s2_cap = f"Step 2 — DGE ({s2_tag}KDE={dbg.get('pseudo_gt_count')}, S2={dbg.get('count_stage2')}) -> DGE (blue)"
+    s2_cap = (
+        f"2. DGE · SDES {pre_n}→{post_n}"
+        if dbg.get("sdes", False)
+        else f"2. DGE · {post_n} cands"
+    )
 
-    # Step 3: Stage 3 (FCE) - Density(DGE) + 2-Means clusters + FCE
+    # Step 3: Stage 3 (FCE)
     s3_vis = _overlay_heatmap(img_rgb, dbg.get("density_stage3"), alpha=0.45)
     for b, lbl in zip(dbg.get("single_instance_boxes", []), dbg.get("kmeans_labels", [])):
         col = (255, 165, 0) if lbl == 0 else (255, 0, 255)
-        _draw_box(s3_vis, b, col, f"c{lbl}", 2)
+        _draw_box(s3_vis, b, col, None, 2)
     _draw_box(s3_vis, dbg.get("fce"), (255, 0, 0), "FCE", 3)
-    s3_flags = [k for k, v in (("SDES", dbg.get("sdes")), ("SAM-MSC", dbg.get("sam_msc"))) if v]
-    s3_prefix = f"[{'+'.join(s3_flags)}] " if s3_flags else ""
-    s3_cap = f"Step 3 — FCE {s3_prefix}({len(dbg.get('single_instance_boxes', []))} cands, S3={dbg.get('count_stage3')}) -> FCE (red)"
+    s3_cap = f"3. FCE · {len(dbg.get('single_instance_boxes', []))} cands"
 
-    # Step 4: Final Density Output
+    # Step 4: Final Output
     s4_vis = cv2.cvtColor(vis_output_bgr, cv2.COLOR_BGR2RGB)
-    if dbg.get("sam_msc_fallback", False):
-        s4_cap = f"Step 4 — Final [SAM-MSC fallback -> DGE] | Pred = {pred_count}"
-    else:
-        s4_cap = f"Step 4 — Final [DAE, DGE, FCE] | Pred = {pred_count}"
+    tag = "SAM-MSC → DGE" if dbg.get("sam_msc_fallback", False) else "DAE+DGE+FCE"
+    s4_cap = f"4. Final ({tag}) · {pred_count}"
 
     return [
         (s1_vis, s1_cap),
@@ -230,27 +387,75 @@ def _prepare_temp_image(image_pil, max_side: int = 1024) -> Tuple[str, Tuple[int
     return tmp_path, img_rgb.size
 
 
-def _format_diag_markdown(label: str, dbg: Dict[str, object], count, elapsed: float) -> str:
+def _format_count_display(val) -> str:
+    if isinstance(val, (int, np.integer)):
+        return str(int(val))
+    try:
+        f = float(val)
+        return str(int(f)) if f.is_integer() else f"{f:.1f}"
+    except (TypeError, ValueError):
+        return html.escape(str(val))
+
+
+def _render_kpi_card(
+    title: str,
+    card_cls: str,
+    dbg: Dict[str, object],
+    count,
+    elapsed: float,
+) -> str:
     pre_n = dbg.get("single1_pre_sdes_n", len(dbg.get("single_instance_boxes1", [])))
     post_n = len(dbg.get("single_instance_boxes1", []))
     max_iou = dbg.get("exemplar_max_iou", "-")
-    ex_unit = dbg.get("ex_unit_final_raw", "-")
-    fallback = "Yes (-> DGE)" if dbg.get("sam_msc_fallback", False) else "No"
+    fallback = dbg.get("sam_msc_fallback", False)
+
+    pills = [
+        f'<span class="cz-pill">S2→KDE→S3: {_format_count_display(dbg.get("count_stage2"))} → {_format_count_display(dbg.get("pseudo_gt_count"))} → {_format_count_display(dbg.get("count_stage3"))}</span>',
+        f'<span class="cz-pill">Cands: {pre_n}→{post_n}</span>',
+        f'<span class="cz-pill">IoU: {max_iou}</span>',
+    ]
+    if fallback:
+        pills.append('<span class="cz-pill accent">SAM-MSC Fallback</span>')
+
     return (
-        f"### {label}\n"
-        f"- **Predicted Count:** `{count}` *(Time: `{elapsed:.2f}s`)*\n"
-        f"- **Stage Counts:** S2(DAE)=`{dbg.get('count_stage2')}` | KDE=`{dbg.get('pseudo_gt_count')}` | S3(DGE)=`{dbg.get('count_stage3')}` | RawFinal=`{dbg.get('count_final_raw')}`\n"
-        f"- **Diagnostics:** GDINO boxes=`{len(dbg.get('gdino_boxes', []))}` | Stage 2 cands=`{pre_n} -> {post_n}` | Exemplar Max IoU=`{max_iou}` | Unit Density=`{ex_unit}` | SAM-MSC Fallback=`{fallback}`"
+        f'<div class="cz-kpi-card {card_cls}">'
+        f'  <div class="cz-kpi-label">{html.escape(title)}</div>'
+        f'  <div class="cz-kpi-value-row">'
+        f'    <div class="cz-kpi-value">{_format_count_display(count)}</div>'
+        f'    <div class="cz-kpi-time">{elapsed:.2f}s</div>'
+        f'  </div>'
+        f'  <div class="cz-pills">{"".join(pills)}</div>'
+        f'</div>'
     )
+
+
+def _format_diag_row(label: str, dbg: Dict[str, object], count, elapsed: float) -> str:
+    pre_n = dbg.get("single1_pre_sdes_n", len(dbg.get("single_instance_boxes1", [])))
+    post_n = len(dbg.get("single_instance_boxes1", []))
+    return (
+        f"| {label} | **{_format_count_display(count)}** | {elapsed:.2f}s | "
+        f"{_format_count_display(dbg.get('count_stage2'))} / {_format_count_display(dbg.get('pseudo_gt_count'))} / {_format_count_display(dbg.get('count_stage3'))} | "
+        f"{pre_n} → {post_n} | {dbg.get('exemplar_max_iou', '-')} | {dbg.get('ex_unit_final_raw', '-')} | "
+        f"{'Yes' if dbg.get('sam_msc_fallback') else 'No'} |"
+    )
+
+
+def _build_details_table(rows: List[str], w: int, h: int, fsoc: str, class_name: str) -> str:
+    header = (
+        f"`{w}×{h}` · `{fsoc}` · `\"{class_name}\"`\n\n"
+        "| Mode | Pred | Time | S2 / KDE / S3 | Cands | Max IoU | Unit Dens | Fallback |\n"
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n"
+    )
+    return header + "\n".join(rows)
 
 
 def run_demo_inference(image_pil, class_name: str, mode: str, fsoc: str):
     """Gradio callback: run Baseline, Ours (SDES + SAM-MSC), or Compare Both."""
     if image_pil is None:
-        return "Please upload an image.", "", []
+        return '<div class="cz-error">Please upload an image first.</div>', [], ""
     clean_class = (class_name or "").strip()
     if not clean_class:
-        return "Please enter a target class name (e.g. 'apples', 'cars', 'blood cells').", "", []
+        return '<div class="cz-error">Please enter a class name (e.g. apples, cars, blood cells).</div>', [], ""
 
     tmp_path = None
     try:
@@ -259,7 +464,7 @@ def run_demo_inference(image_pil, class_name: str, mode: str, fsoc: str):
             _ensure_counter_loaded(fsoc)
             assert _MODELS is not None
 
-            if mode == "Compare Both (Baseline vs Ours)":
+            if mode == "Compare Both":
                 base_args = _build_demo_args(
                     fsoc=fsoc,
                     sdes=False,
@@ -290,20 +495,26 @@ def run_demo_inference(image_pil, class_name: str, mode: str, fsoc: str):
                 )
                 t_ours = time.perf_counter() - t1
 
-                headline = (
-                    f"## Ours (`SDES + SAM-MSC`): **{cnt_ours}** ({t_ours:.2f}s)  |  "
-                    f"Baseline: **{cnt_base}** ({t_base:.2f}s)"
+                kpi_html = (
+                    '<div class="cz-kpi-grid">'
+                    + _render_kpi_card("Ours (SDES + SAM-MSC)", "ours", dbg_ours, cnt_ours, t_ours)
+                    + _render_kpi_card("Baseline (CountZES)", "base", dbg_base, cnt_base, t_base)
+                    + "</div>"
                 )
-                details = (
-                    f"*Input size: {w}×{h} | Counter: `{fsoc}` | Class: `{clean_class}`*\n\n"
-                    + _format_diag_markdown("Ours (`SDES + SAM-MSC`)", dbg_ours, cnt_ours, t_ours)
-                    + "\n\n"
-                    + _format_diag_markdown("Baseline (`CountZES`)", dbg_base, cnt_base, t_base)
-                )
-                steps = _render_step_images(dbg_ours, vis_ours, cnt_ours, clean_class)
+                steps = _render_step_images(dbg_ours, vis_ours, _format_count_display(cnt_ours))
                 base_final_rgb = cv2.cvtColor(vis_base, cv2.COLOR_BGR2RGB)
-                steps.append((base_final_rgb, f"Baseline Final [DAE, DGE, FCE] | Pred = {cnt_base}"))
-                return headline, details, steps
+                steps.append((base_final_rgb, f"Baseline Final · {_format_count_display(cnt_base)}"))
+                details = _build_details_table(
+                    [
+                        _format_diag_row("Ours", dbg_ours, cnt_ours, t_ours),
+                        _format_diag_row("Baseline", dbg_base, cnt_base, t_base),
+                    ],
+                    w,
+                    h,
+                    fsoc,
+                    clean_class,
+                )
+                return kpi_html, steps, details
 
             use_ours = mode.startswith("Ours")
             run_args = _build_demo_args(
@@ -320,17 +531,27 @@ def run_demo_inference(image_pil, class_name: str, mode: str, fsoc: str):
                 tmp_path, os.path.basename(tmp_path), clean_class, _MODELS, run_args, return_debug=True
             )
             elapsed = time.perf_counter() - t0
-            label = "Ours (`SDES + SAM-MSC`)" if use_ours else "Baseline (`CountZES`)"
-            headline = f"## Predicted Count: **{cnt}**  *(Mode: {label}, Time: {elapsed:.2f}s)*"
-            details = (
-                f"*Input size: {w}×{h} | Counter: `{fsoc}` | Class: `{clean_class}`*\n\n"
-                + _format_diag_markdown(label, dbg, cnt, elapsed)
+
+            title = "Ours (SDES + SAM-MSC)" if use_ours else "Baseline (CountZES)"
+            card_cls = "ours" if use_ours else "base"
+            kpi_html = (
+                '<div class="cz-kpi-grid">'
+                + _render_kpi_card(title, card_cls, dbg, cnt, elapsed)
+                + "</div>"
             )
-            steps = _render_step_images(dbg, vis_out, cnt, clean_class)
-            return headline, details, steps
+            steps = _render_step_images(dbg, vis_out, _format_count_display(cnt))
+            details = _build_details_table(
+                [_format_diag_row("Ours" if use_ours else "Baseline", dbg, cnt, elapsed)],
+                w,
+                h,
+                fsoc,
+                clean_class,
+            )
+            return kpi_html, steps, details
 
     except Exception as exc:
-        return f"## Error: `{type(exc).__name__}`", f"Pipeline failed on this image/prompt: `{exc}`", []
+        err_html = f'<div class="cz-error"><b>{html.escape(type(exc).__name__)}:</b> {html.escape(str(exc))}</div>'
+        return err_html, [], ""
     finally:
         if tmp_path and os.path.exists(tmp_path):
             try:
@@ -374,54 +595,56 @@ def _discover_demo_examples() -> List[List[str]]:
 
 def build_gradio_app() -> gr.Blocks:
     examples = _discover_demo_examples()
-    with gr.Blocks(title="CountZES+ Zero-Shot Object Counting Demo") as demo:
-        gr.Markdown(
-            "# CountZES+ — Zero-Shot Object Counting Demo\n"
-            "Upload an image and enter a class name (e.g. `apples`, `cars`, `sheep`, `blood cells`). "
-            "The pipeline discovers 3 complementary exemplars (`DAE → DGE → FCE`) and counts all instances training-free."
-        )
-        with gr.Row():
-            with gr.Column(scale=1):
-                in_img = gr.Image(type="pil", label="Input Image")
-                in_text = gr.Textbox(label="Class Name (Text Prompt)", placeholder="e.g. apples, cars, blood cells")
-                in_mode = gr.Radio(
-                    choices=[
-                        "Ours (SDES + SAM-MSC)",
-                        "Baseline (CountZES)",
-                        "Compare Both (Baseline vs Ours)",
-                    ],
-                    value="Ours (SDES + SAM-MSC)",
-                    label="Pipeline Mode",
+    with gr.Blocks(title="CountZES+ Demo") as demo:
+        gr.HTML(_HEADER_HTML)
+        with gr.Row(equal_height=False):
+            with gr.Column(scale=4, min_width=320):
+                in_img = gr.Image(type="pil", label="Image", height=320)
+                in_text = gr.Textbox(
+                    label="Target Class",
+                    placeholder="apples, cars, sheep, blood cells...",
                 )
-                in_fsoc = gr.Dropdown(
-                    choices=["DSALVANet", "countr"],
-                    value=str(_CONFIG.get("fsoc", "DSALVANet")),
-                    label="Counter Backend",
-                )
-                run_btn = gr.Button("Count Objects", variant="primary")
+                with gr.Row():
+                    in_mode = gr.Dropdown(
+                        choices=[
+                            "Ours (SDES + SAM-MSC)",
+                            "Baseline (CountZES)",
+                            "Compare Both",
+                        ],
+                        value="Ours (SDES + SAM-MSC)",
+                        label="Method",
+                    )
+                    in_fsoc = gr.Dropdown(
+                        choices=["DSALVANet", "countr"],
+                        value=str(_CONFIG.get("fsoc", "DSALVANet")),
+                        label="Counter",
+                    )
+                run_btn = gr.Button("Count Objects", variant="primary", size="lg")
 
-            with gr.Column(scale=2):
-                out_headline = gr.Markdown("## Predicted Count: `-`")
+            with gr.Column(scale=7, min_width=480):
+                out_kpi = gr.HTML(_EMPTY_KPI_HTML)
                 out_gallery = gr.Gallery(
-                    label="Pipeline Steps (Stage 1: DAE -> Stage 2: DGE -> Stage 3: FCE -> Final Density)",
+                    label="Pipeline Stages",
+                    show_label=False,
                     columns=2,
                     rows=2,
                     height="auto",
                     object_fit="contain",
                 )
-                out_details = gr.Markdown()
+                with gr.Accordion("Details", open=False):
+                    out_details = gr.Markdown()
 
         run_btn.click(
             fn=run_demo_inference,
             inputs=[in_img, in_text, in_mode, in_fsoc],
-            outputs=[out_headline, out_details, out_gallery],
+            outputs=[out_kpi, out_gallery, out_details],
         )
 
         if examples:
             gr.Examples(
                 examples=examples,
                 inputs=[in_img, in_text, in_mode, in_fsoc],
-                label="Quick Preset Examples (from EC2 dataset)",
+                label="Samples",
             )
     return demo
 
