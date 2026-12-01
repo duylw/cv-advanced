@@ -10,8 +10,8 @@
 
 | Track / Domain | Dataset (Split) | Số ảnh | Script & Counter (`--fsoc`) | Trạng thái |
 | :--- | :--- | :---: | :--- | :--- |
-| **1. Generic In-domain** | `FSC-147` (`test`) | 1,190 | `countzes_fsc147.py --fsoc DSALVANet` (`checkpoint_200.pth`) | ✅ Baseline (`16.7000/90.6302`) / ✅ `+ SDES` (**`16.3496/87.8786`**) / `CLIP Fix + SDES` (`17.6168/110.1464`) |
-| **2. Medical / Cell Cross-domain** | `MBM` | 44 | `countzes_mbm.py --fsoc countr --countr_ckpt ./CounTR/output_allnew_dir/FSC147.pth` | ✅ Baseline (**`19.5864/37.1069`**) / ✅ `+ SDES` (`24.4593/39.2429`) |
+| **1. Generic In-domain** | `FSC-147` (`test`) | 1,190 | `countzes_fsc147.py --fsoc DSALVANet` (`checkpoint_200.pth`) | ✅ Baseline (`16.7000/90.6302`) / ✅ `+ SDES` (**`16.3496/87.8786`**) / ✅ `+ SDES + SAM-MSC` (`16.4563/89.6598`, **`7.87s/img`**) |
+| **2. Medical / Cell Cross-domain** | `MBM` | 44 | `countzes_mbm.py --fsoc countr --countr_ckpt ./CounTR/output_allnew_dir/FSC147.pth` | ✅ Baseline (`19.5864/37.1069`) / ✅ `+ SDES + SAM-MSC` (**`11.6637/18.6789`**) |
 | *(Chỉ giữ Baseline / Bỏ chạy Ours)* | `FSC-147` (`test`) Cross-domain | 1,190 | `countzes_fsc147.py --fsoc countr` (`CARPK.pth`) | ✅ Baseline (`21.8700/112.2941`) / `DROPPED` |
 | *(Tạm gác)* Aerial / Cell / Dense | `CARPK`, `VGG`, `PerSense-D` | — | *Hoãn khỏi phạm vi đợt này* | `DEFERRED` |
 
@@ -22,6 +22,6 @@
 - [x] **4.1. Hoàn tất `FSC-147 test` In-domain (`DSALVANet`, 1,190 ảnh)**
   - Đã có đủ Baseline (`16.7000 / 90.6302`) và các biến thể (`+ SDES` đạt **`16.3496 / 87.8786`**, `10.152s/img`; `Succeeded=1190/1190 | Failed=0`).
 - [x] **4.2. Hoàn tất `MBM` (`countr + FSC147.pth`, 44 ảnh)**
-  - Đã có đủ Baseline (`19.5864 / 37.1069`) và cả 4 biến thể (`+ SDES`, `+ CLIP Fix`, `+ CLIP Fix + SDES`, `+ CLIP Fix + SDES + MD-FCE`; `Succeeded=44/44 | Failed=0`).
+  - Đã có đủ Baseline (`19.5864 / 37.1069`) và toàn bộ các biến thể ablation, trong đó **`+ SDES + SAM-MSC`** đạt **`11.6637 / 18.6789`** (`Succeeded=44/44 | Failed=0`).
 - [ ] **4.3. Kiểm tra tính nhất quán số liệu**
   - Đảm bảo bảng kết quả tách rõ 3 cột: **Paper Reported** | **GitHub Baseline** | **Ours** — kèm delta MAE, RMSE và thời gian `s/img` (chờ kéo local `ablation_fsc147_clipfix_sdes`).

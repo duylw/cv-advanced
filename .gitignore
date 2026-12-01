@@ -42,6 +42,7 @@ outputs/*
 # local reference docs / draft notes
 countzes.pdf
 IMPROVEMENTS.md
+report_prep/
 
 # checkpoints, dataset media & secrets
 *.pt

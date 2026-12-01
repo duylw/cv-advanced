@@ -15,14 +15,16 @@
 
 > Bảng chi tiết các lượt đo (gồm `FSC-147 n=24`, `MBM 44/44`, `FSC-147 1190/1190` kèm tốc độ, Stage 2 & CLIP contrast) xem tại **[ablation-tables.md](ablation-tables.md)**.
 
-| ID | `CLIP Fix` | `SDES` | `MD-FCE` (`g=0.0`) | `MBM` (44, `countr`) | `FSC-147` In-domain (`DSALVANet`, 1,190) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `A0` *(Baseline)* | | | | **`19.5864 / 37.1069`** *(Colab)* | `16.7000 / 90.6302` *(EC2)* |
-| `A0+S` | | ✓ | | `24.4593 / 39.2429` *(EC2)* | **`16.3496 / 87.8786`** *(EC2 `1190/1190`)* |
-| `A1` | ✓ | | | `27.4356 / 44.1526` *(EC2)* | `17.5866 / 113.1749` *(EC2 `1190/1190`)* |
-| `A0+M` | | | ✓ | `19.7784 / 37.2569` *(Colab)* | — |
-| `A2` | ✓ | ✓ | | `33.0592 / 54.6344` *(EC2)* | `17.6168 / 110.1464` *(EC2 `1190/1190`)* |
-| `A3` | ✓ | ✓ | ✓ | `35.2233 / 56.5361` *(EC2)* | ☐ *(tùy chọn)* |
+| ID | `CLIP Fix` | `SDES` | `MD-FCE` (`g=0.0`) | `SAM-MSC` | `MBM` (44, `countr`) | `FSC-147` In-domain (`DSALVANet`, 1,190) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `A0` *(Baseline)* | | | | | `19.5864 / 37.1069` *(Colab)* | `16.7000 / 90.6302` *(EC2)* |
+| `A0+S` | | ✓ | | | `24.4593 / 39.2429` *(EC2)* | **`16.3496 / 87.8786`** *(EC2 `1190/1190`)* |
+| `A1` | ✓ | | | | `27.4356 / 44.1526` *(EC2)* | `17.5866 / 113.1749` *(EC2 `1190/1190`)* |
+| `A0+M` | | | ✓ | | `19.7784 / 37.2569` *(Colab)* | — |
+| `A0+MSC` | | | | ✓ | `11.8006 / 18.7263` *(Colab L4)* | `16.6664 / 91.0198` *(EC2 `1190/1190`)* |
+| `A0+S+MSC` | | ✓ | | ✓ | **`11.6637 / 18.6789`** *(Colab L4)* | `16.4563 / 89.6598` *(EC2 `1190/1190`, `7.87s/img`)* |
+| `A2` | ✓ | ✓ | | | `33.0592 / 54.6344` *(EC2)* | `17.6168 / 110.1464` *(EC2 `1190/1190`)* |
+| `A3` | ✓ | ✓ | ✓ | | `35.2233 / 56.5361` *(EC2)* | ☐ *(tùy chọn)* |
 
 ---
 
@@ -33,7 +35,7 @@
 - [x] **3.2. Hoàn tất Baseline `A0`**
   - `MBM` (`19.5864 / 37.1069`) và `FSC-147 test` In-domain (`16.7000 / 90.6302`) đều hoàn tất 100% (`Failed=0`). *(Đã có thêm mốc `FSC-147` Cross-domain `21.8700 / 112.2941`, không chạy thêm nhánh này.)*
 - [x] **3.3. Chạy Ablation trên `MBM` (`44/44` Full Data)**
-  - Đã hoàn tất đủ cả 4 biến thể (`A0+S`, `A1`, `A2`, `A3`) với `--stage_samples -1 --visualize` (`Failed=0`). Kết quả cho thấy trên tập tế bào nhỏ đồng nhất (`dup=0.00%`), `Baseline` (`19.5864 / 37.1069`) vẫn tốt hơn khi không ép `scale_spread` (`SDES`), lưới CLIP `7×7` (`CLIP Fix`), hay lọc mask thuần (`MD-FCE g=0.0`).
+  - Đã hoàn tất cả nhóm biến thể (`A0+S`, `A1`, `A0+M`, `A2`, `A3`, `A0+MSC`, `A0+S+MSC`) với `--stage_samples -1 --visualize` (`Failed=0`). Riêng **`+ SDES + SAM-MSC`** đạt kỷ lục mới **`11.6637 / 18.6789`** (-40.5% MAE so với `Baseline` `19.5864 / 37.1069`), thắng `27/44` ảnh và sửa trọn cả 3 ca nổ của Baseline lẫn các mảnh vụn của `SDES`.
 - [x] **3.4. Chạy Ablation đã chốt trên `FSC-147 test` In-domain (`DSALVANet`, 1,190 ảnh)**
   - Đã hoàn tất đủ bảng `2×2` (`Baseline`, `+ SDES`, `+ CLIP Fix`, `+ CLIP Fix + SDES`, tất cả `1190/1190 | Failed=0`). Kết quả cho thấy **`+ SDES`** thắng toàn diện trên Baseline (`16.7000/90.6302 → 16.3496/87.8786`, nhanh hơn `21.5%`: `12.92s → 10.15s/img`), còn `CLIP Fix` gặp ngoại lai nặng ở `markers` / `legos` / `nail polish` trên full test.
 - [ ] **3.5. Tổng hợp `summary.json`, `proposal_diagnostics`, `predictions.csv`, `logs/resource_usage.log`**

@@ -16,7 +16,7 @@
   - So sánh tài nguyên (`s/img`, Peak VRAM, Peak RAM) từ `logs/resource_usage.log`.
 - [ ] **5.3. Phân tích định tính (`stage_samples` Before / After)**
   - Chọn 4–6 cặp ảnh tiêu biểu: (a) Case thành công rõ rệt (CLIP không còn bắt nhầm nền, `SDES` rải đều box), (b) Case failure còn tồn tại (để viết phần Limitations trung thực).
-- [ ] **5.4. Cập nhật Google Doc đa tab (`1gE2K1dUJH4EObOuoqTOkJ_2LEFZoxi7moINtldBdYrw`)**
+- [x] **5.4. Cập nhật Google Doc đa tab (`13HHVOf0o-DDxyl_GKegbCglhdOX-GJuJYV6AN446I5c`)** — Doc mới tạo cho `duyminer25@gmail.com` do Doc cũ (`1gE2K1dUJH4EObOuoqTOkJ_2LEFZoxi7moINtldBdYrw`) không có quyền truy cập; gồm 5 tab (`Overview`, `Baseline (CountZES)`, `SDES`, `SAM-MSC`, `[Loại] Các thử nghiệm phụ`) và 10 ảnh trực quan trước/sau.
   - Dùng skill `countzes-drive-eval-to-doc` + `countzes-proposal-gdocs`.
   - Gỡ tiền tố `[Nháp]` trên các tab đã chứng minh hiệu quả, cập nhật số Ablation & Benchmark mới nhất vào tab `Overview` và từng tab đề xuất, chèn ảnh `stage_samples` mới.
 - [ ] **5.5. Hoàn thiện Báo cáo / Slide thuyết trình**
