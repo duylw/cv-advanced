@@ -286,19 +286,46 @@ def _draw_box(
 ) -> None:
     if box is None or len(box) != 4:
         return
+    h_img, w_img = img.shape[:2]
     x0, y0, x1, y1 = [int(v) for v in box]
+    x0, y0 = max(0, min(w_img - 1, x0)), max(0, min(h_img - 1, y0))
+    x1, y1 = max(0, min(w_img - 1, x1)), max(0, min(h_img - 1, y1))
     cv2.rectangle(img, (x0, y0), (x1, y1), color, thickness)
     if label:
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        scale = 0.50
+        (tw, th), baseline = cv2.getTextSize(label, font, scale, 1)
+        ty_top = y0 - th - 6
+        if ty_top < 0:
+            ty_top = min(h_img - th - 6, y0 + 2)
+        tx_left = min(max(0, x0), max(0, w_img - tw - 6))
+        cv2.rectangle(
+            img,
+            (tx_left, ty_top),
+            (tx_left + tw + 6, ty_top + th + baseline + 4),
+            color,
+            -1,
+        )
+        # Pick dark text on bright colors, white text on dark colors
+        lum = 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2]
+        txt_col = (15, 23, 42) if lum > 150 else (255, 255, 255)
         cv2.putText(
             img,
             label,
-            (x0, max(16, y0 - 6)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.55,
-            color,
-            2,
+            (tx_left + 3, ty_top + th + 2),
+            font,
+            scale,
+            txt_col,
+            1,
             cv2.LINE_AA,
         )
+
+
+def _draw_points(img: np.ndarray, points, color: Tuple[int, int, int] = (255, 255, 255)) -> None:
+    for pt in points or []:
+        px, py = int(pt[0]), int(pt[1])
+        cv2.circle(img, (px, py), 4, color, -1)
+        cv2.circle(img, (px, py), 5, (0, 0, 0), 1)
 
 
 def _overlay_heatmap(
@@ -324,50 +351,64 @@ def _render_step_images(
     vis_output_bgr: np.ndarray,
     pred_count,
 ) -> List[Tuple[np.ndarray, str]]:
-    """Build 4 clean RGB step images with concise captions for Gallery display."""
+    """Build 4 full-context RGB step images: raw candidates -> filtered/clustered -> 3 labeled exemplars."""
     img_rgb: np.ndarray = dbg["img_rgb"]
 
-    # Step 1: Stage 1 (DAE)
+    # Step 1: Stage 1 (DAE) - CLIP similarity + ALL GDINO proposals (yellow) + SAM mask & DAE (green)
     s1_vis = _overlay_heatmap(img_rgb, dbg.get("sim_clip"), alpha=0.35)
     if dbg.get("dae_mask") is not None:
         mask_bool = np.asarray(dbg["dae_mask"], dtype=bool)
         if mask_bool.shape[:2] == s1_vis.shape[:2]:
             s1_vis[mask_bool] = (
-                0.65 * s1_vis[mask_bool] + 0.35 * np.array([0, 255, 0])
+                0.60 * s1_vis[mask_bool] + 0.40 * np.array([0, 255, 100])
             ).astype(np.uint8)
     for b in dbg.get("gdino_boxes", []):
         _draw_box(s1_vis, b, (255, 220, 0), None, 1)
-    _draw_box(s1_vis, dbg.get("dae"), (0, 255, 0), "DAE", 3)
-    s1_cap = f"1. DAE · {len(dbg.get('gdino_boxes', []))} dets"
+    _draw_box(s1_vis, dbg.get("initial_box"), (255, 140, 0), "init", 2)
+    _draw_box(s1_vis, dbg.get("dae"), (0, 230, 118), "DAE", 3)
+    s1_cap = f"1. DAE · {len(dbg.get('gdino_boxes', []))} GDINO cands → DAE (green)"
 
-    # Step 2: Stage 2 (DGE)
-    s2_vis = _overlay_heatmap(img_rgb, dbg.get("density_stage2"), alpha=0.45)
-    for pt in dbg.get("point_prompts_stage2", []):
-        cv2.circle(s2_vis, (int(pt[0]), int(pt[1])), 4, (255, 255, 255), -1)
-        cv2.circle(s2_vis, (int(pt[0]), int(pt[1])), 5, (0, 0, 0), 1)
+    # Step 2: Stage 2 (DGE) - Density(DAE) + P2P peaks + ALL raw cands (gray) + SDES kept (cyan) + DGE (blue)
+    s2_vis = _overlay_heatmap(img_rgb, dbg.get("density_stage2"), alpha=0.40)
+    for b in dbg.get("box_list_stage2", []):
+        _draw_box(s2_vis, b, (180, 180, 180), None, 1)
     for b in dbg.get("single_instance_boxes1", []):
-        _draw_box(s2_vis, b, (0, 220, 255), None, 2)
-    _draw_box(s2_vis, dbg.get("dge"), (0, 120, 255), "DGE", 3)
+        _draw_box(s2_vis, b, (0, 229, 255), None, 2)
+    _draw_points(s2_vis, dbg.get("point_prompts_stage2"))
+    _draw_box(s2_vis, dbg.get("dge"), (59, 130, 246), "DGE", 3)
+    raw_n = len(dbg.get("box_list_stage2", []))
     pre_n = dbg.get("single1_pre_sdes_n", len(dbg.get("single_instance_boxes1", [])))
     post_n = len(dbg.get("single_instance_boxes1", []))
-    s2_cap = (
-        f"2. DGE · SDES {pre_n}→{post_n}"
-        if dbg.get("sdes", False)
-        else f"2. DGE · {post_n} cands"
-    )
+    s2_tag = f"SDES {pre_n}→{post_n}" if dbg.get("sdes", False) else f"{post_n}/{raw_n} kept"
+    s2_cap = f"2. DGE · {s2_tag} (gray=raw, cyan=kept) · KDE={dbg.get('pseudo_gt_count')}"
 
-    # Step 3: Stage 3 (FCE)
-    s3_vis = _overlay_heatmap(img_rgb, dbg.get("density_stage3"), alpha=0.45)
+    # Step 3: Stage 3 (FCE) - Density(DGE) + filtered cands (gray) + 2-Means clusters (orange/magenta) + FCE (red)
+    s3_vis = _overlay_heatmap(img_rgb, dbg.get("density_stage3"), alpha=0.40)
+    for b in dbg.get("filtered_boxes", []):
+        _draw_box(s3_vis, b, (180, 180, 180), None, 1)
     for b, lbl in zip(dbg.get("single_instance_boxes", []), dbg.get("kmeans_labels", [])):
-        col = (255, 165, 0) if lbl == 0 else (255, 0, 255)
-        _draw_box(s3_vis, b, col, None, 2)
-    _draw_box(s3_vis, dbg.get("fce"), (255, 0, 0), "FCE", 3)
-    s3_cap = f"3. FCE · {len(dbg.get('single_instance_boxes', []))} cands"
+        col = (255, 165, 0) if lbl == 0 else (232, 121, 249)
+        _draw_box(s3_vis, b, col, f"c{lbl}", 2)
+    _draw_points(s3_vis, dbg.get("point_prompts_stage3"))
+    _draw_box(s3_vis, dbg.get("fce"), (239, 68, 68), "FCE", 3)
+    filt_n = len(dbg.get("filtered_boxes", []))
+    s3_n = len(dbg.get("single_instance_boxes", []))
+    s3_cap = f"3. FCE · {s3_n}/{filt_n} in 2-Means (c0/c1) → FCE (red)"
 
-    # Step 4: Final Output
+    # Step 4: Final Density Output - Show density + ALL 3 color-coded & labeled exemplars [DAE, DGE, FCE]
+    # Re-render clean density overlay without identical yellow boxes so each exemplar keeps its identity color
     s4_vis = cv2.cvtColor(vis_output_bgr, cv2.COLOR_BGR2RGB)
-    tag = "SAM-MSC → DGE" if dbg.get("sam_msc_fallback", False) else "DAE+DGE+FCE"
-    s4_cap = f"4. Final ({tag}) · {pred_count}"
+    # Draw clean labeled boxes on top matching Step 1-3 colors
+    if dbg.get("sam_msc_fallback", False):
+        _draw_box(s4_vis, dbg.get("dae"), (160, 160, 160), "DAE(skip)", 1)
+        _draw_box(s4_vis, dbg.get("fce"), (160, 160, 160), "FCE(skip)", 1)
+        _draw_box(s4_vis, dbg.get("dge"), (59, 130, 246), "DGE (SAM-MSC)", 3)
+        s4_cap = f"4. Final · SAM-MSC fallback → DGE | Pred = {pred_count}"
+    else:
+        _draw_box(s4_vis, dbg.get("dae"), (0, 230, 118), "DAE", 2)
+        _draw_box(s4_vis, dbg.get("dge"), (59, 130, 246), "DGE", 2)
+        _draw_box(s4_vis, dbg.get("fce"), (239, 68, 68), "FCE", 2)
+        s4_cap = f"4. Final · [DAE, DGE, FCE] | Pred = {pred_count}"
 
     return [
         (s1_vis, s1_cap),
@@ -631,7 +672,6 @@ def build_gradio_app() -> gr.Blocks:
                     label="Pipeline Stages",
                     show_label=False,
                     columns=2,
-                    rows=2,
                     height="auto",
                     object_fit="contain",
                 )
