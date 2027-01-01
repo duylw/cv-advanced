@@ -148,16 +148,30 @@ python countzes_fsc147.py \
   --visualize --stage_samples 15
 ```
 
-### Preset 7 — Tái lập Cấu hình Chính trong Báo cáo (`+ SDES` và `+ SDES + SAM-MSC`)
+### Preset 7 — Tái lập Cấu hình Chính trong Báo cáo (`Baseline`, `+ SDES`, `+ SDES + SAM-MSC`)
 ```bash
-# FSC-147 test (1,190 ảnh, DSALVANet in-domain) với SDES + SAM-MSC
+# FSC-147 test (1,190 ảnh, DSALVANet in-domain) — Baseline
+python countzes_fsc147.py \
+  --data ./data --split test --fsoc DSALVANet \
+  --box_threshold 0.20 --text_threshold 0.15 --sses_start_percentile 80 \
+  --github_sses_inversion \
+  --outdir fsc147_test_baseline
+
+# FSC-147 test (1,190 ảnh, DSALVANet in-domain) — + SDES (tốt nhất trên FSC-147)
+python countzes_fsc147.py \
+  --data ./data --split test --fsoc DSALVANet \
+  --box_threshold 0.20 --text_threshold 0.15 --sses_start_percentile 80 \
+  --github_sses_inversion --sdes \
+  --outdir fsc147_test_sdes
+
+# FSC-147 test (1,190 ảnh, DSALVANet in-domain) — + SDES + SAM-MSC
 python countzes_fsc147.py \
   --data ./data --split test --fsoc DSALVANet \
   --box_threshold 0.20 --text_threshold 0.15 --sses_start_percentile 80 \
   --github_sses_inversion --sdes --sam_msc \
   --outdir fsc147_test_sdes_sammsc
 
-# MBM (44 ảnh, CounTR cross-domain) với SDES + SAM-MSC
+# MBM (44 ảnh, CounTR cross-domain) — + SDES + SAM-MSC (tốt nhất trên MBM)
 python countzes_mbm.py \
   --data ./data --fsoc countr \
   --countr_ckpt ./CounTR/output_allnew_dir/FSC147.pth \
@@ -176,9 +190,10 @@ Trong **[CELL-7]** của `colab_run_fsc147.ipynb`, chỉ cần sửa các biến
 - `SAMPLE_MODE` & `SAMPLE_SEED`: `"stratified"` (nên dùng cho FSC-147), `"random"`, hoặc `"first"`.
 - `STAGE_SAMPLES`: số ảnh lưu lưới `2x4` (`-1` để lưu hết mọi mẫu trong lượt chạy).
 - `SAVE_FINAL_VIS`: `True` / `False`.
-- `SSES_MODE`: `"paper"` hoặc `"github"`.
+- `SSES_MODE`: `"github"` (mặc định khớp báo cáo: `box=0.20, text=0.15, p=80, 1-sim`) hoặc `"paper"`.
 - `CLIP_SIM_MODE`: `"raw"` hoặc `"maskclip"`.
-- `CLIP_NO_CROP`: `True` hoặc `False`.
+- `CLIP_NO_CROP`: `False` hoặc `True`.
+- `ENABLE_SDES` & `ENABLE_SAM_MSC`: bật/tắt hai cải tiến chính `--sdes` và `--sam_msc`.
 
 > **Lưu ý khi chỉnh sửa code/notebook cho Colab:**
 > 1. Sau khi chỉnh `.py`/`.ipynb` ở máy local, nhớ `git commit` và `git push origin main` rồi chạy lại **CELL-2** (`git pull`) trên Colab.

@@ -81,19 +81,20 @@ Thực nghiệm đánh giá trên **100% tập kiểm thử `FSC-147 test`** (1,
 ## 4. Cài đặt, Dữ liệu & Trọng số
 
 ### Cài đặt môi trường
-Yêu cầu PyTorch ≥ 1.7 (khuyến nghị PyTorch 2.2+ với CUDA):
+Yêu cầu PyTorch ≥ 1.7 và TorchVision ≥ 0.8 (xem hướng dẫn cài theo CUDA tại [pytorch.org](https://pytorch.org/get-started/locally/)). Theo cấu hình chuẩn của repo gốc (tương thích `numpy==1.21.2` trong `requirements.txt`):
 
 ```bash
 git clone https://github.com/duylw/cv-advanced.git
 cd cv-advanced
 
-conda create -n countzes python=3.10 -y
+conda create -n countzes python=3.8 -y
 conda activate countzes
 
-# Cài PyTorch phù hợp phiên bản CUDA của máy (xem https://pytorch.org/get-started/locally/)
-pip install torch torchvision torchaudio
+conda install pytorch==2.2.2 torchvision==0.17.2 torchaudio==2.2.2 pytorch-cuda=12.1 -c pytorch -c nvidia
 pip install -r requirements.txt
 ```
+
+> **Lưu ý trên môi trường Python 3.10+ (Google Colab / AWS Deep Learning AMI):** đã có sẵn PyTorch và NumPy mới hơn, bạn có thể dùng trực tiếp 2 notebook Colab đi kèm hoặc cài các gói bổ sung (`timm`, `einops`, `supervision`, `groundingdino-py`, `segment-anything`, `scikit-image`, `gradio>=4.0.0`) mà không cần ép hạ phiên bản `numpy==1.21.2`.
 
 ### Bộ dữ liệu (Datasets)
 Tải ảnh dataset từ các nguồn chính thức (giữ nguyên cấu trúc thư mục theo repo gốc): [FSC-147](https://github.com/cvlab-stonybrook/LearningToCountEverything), [MBM](https://drive.google.com/file/d/1i54Hcw2GbCVp0Kz7jei2Lr7Cmi2DZkol/view?usp=sharing), [CARPK](https://lafi.github.io/LPN/), [PerSense-D](https://github.com/Muhammad-Ibraheem-Siddiqui/PerSense), [VGG](https://drive.google.com/file/d/1FerZjhpA1MCtsmjD-eF1byZvOWEDnwZL/view?usp=sharing).
