@@ -54,4 +54,14 @@ data/**/images_384_VarV2/
 data/**/gt_density_map/
 data/**/gd_count_images/
 
+# local-only working docs, report & agent configs (kept locally, excluded from GitHub)
+.agents/
+AGENT.md
+tasks/
+docs/superpowers/
+.superpowers/
+report/
+des.txt
+
+
 
