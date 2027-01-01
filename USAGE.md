@@ -23,9 +23,8 @@ Tài liệu tổng hợp toàn bộ cách chạy, các Colab notebooks, và **đ
 | `countzes_fsc147.py` | **FSC-147** (`test`: 1,190 / `val`: 1,286) | `DSALVANet` | `countzes_fsc147` | `./CounTR/output_allnew_dir/FSC147.pth` | `--split {test,val}` |
 
 ### B. Notebooks Google Colab (`.ipynb`)
-- **`colab_spike_test.ipynb`**: Thử nghiệm tự do (*spike test*) trên ảnh lẻ (URL, Drive, hoặc upload) với prompt class bất kỳ để quan sát nhanh kết quả.
 - **`colab_run_pipeline.ipynb`**: Chạy pipeline đánh giá tổng quát (mặc định đang cấu hình cho `VGG`, hỗ trợ đổi sang `countzes_mbm.py`, `countzes_carpk.py`, `countzes_persense_D.py`, `countzes_fsc147.py`), tự động mount Drive và hiển thị bằng chứng.
-- **`colab_run_fsc147.ipynb`**: Notebook chuyên biệt cho **FSC-147** (hỗ trợ tải `images_384_VarV2`, chọn `MAX_IMAGES`, lấy mẫu `stratified` qua 29 classes, bật tắt `CLIP_SIM_MODE` / `CLIP_NO_CROP`, và thống kê MAE/RMSE theo từng class).
+- **`colab_run_fsc147.ipynb`**: Notebook chuyên biệt cho **FSC-147** (hỗ trợ tải `images_384_VarV2`, chọn `MAX_IMAGES`, lấy mẫu `stratified` qua 29 classes, bật tắt các cờ cải tiến, và thống kê MAE/RMSE theo từng class).
 
 ---
 
@@ -147,6 +146,24 @@ python countzes_fsc147.py \
   --single_instance_mode le1 --clip_sim_mode maskclip --clip_no_crop \
   --sdes --md_fce --smdf \
   --visualize --stage_samples 15
+```
+
+### Preset 7 — Tái lập Cấu hình Chính trong Báo cáo (`+ SDES` và `+ SDES + SAM-MSC`)
+```bash
+# FSC-147 test (1,190 ảnh, DSALVANet in-domain) với SDES + SAM-MSC
+python countzes_fsc147.py \
+  --data ./data --split test --fsoc DSALVANet \
+  --box_threshold 0.20 --text_threshold 0.15 --sses_start_percentile 80 \
+  --github_sses_inversion --sdes --sam_msc \
+  --outdir fsc147_test_sdes_sammsc
+
+# MBM (44 ảnh, CounTR cross-domain) với SDES + SAM-MSC
+python countzes_mbm.py \
+  --data ./data --fsoc countr \
+  --countr_ckpt ./CounTR/output_allnew_dir/FSC147.pth \
+  --box_threshold 0.20 --text_threshold 0.15 --sses_start_percentile 80 \
+  --github_sses_inversion --sdes --sam_msc \
+  --outdir mbm_sdes_sammsc
 ```
 
 ---

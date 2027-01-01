@@ -42,7 +42,8 @@ Input: (Ảnh RGB, Tên class text)
 | :--- | :--- | :--- |
 | **Shared Pipeline Core** | `countzes_core.py` | Chứa logic dùng chung: unified `argparse`, load models, cache SAM feature, Stage 1–3 (`DAE`→`DGE`→`FCE`) và tính metric. |
 | **Entry scripts (5 datasets)** | `countzes_fsc147.py`, `countzes_carpk.py`, `countzes_persense_D.py`, `countzes_mbm.py`, `countzes_vgg.py` | Entrypoint đọc dữ liệu riêng của từng benchmark và gọi `countzes_core.py`. |
-| **Visualization helper** | `show.py` | Hàm vẽ mask, point, bbox cho matplotlib. |
+| **Interactive Web Demo** | `demo_app.py` | Giao diện web Gradio trực quan hóa từng giai đoạn `DAE → DGE → FCE → Final` và so sánh **Baseline vs. Ours**. |
+| **Visualization & Monitor** | `show.py`, `resource_monitor.py` | Hàm vẽ mask/bbox cho matplotlib và đo CPU/RAM/GPU VRAM theo từng pha suy luận. |
 | **DSALVANet** | `DSALVANet/models/DSALVANet.py` | Counter gồm `ResNet` (ResNet-50 `out_layers=[1,2,3]`), `DSAMMultiBlock` (với `MDM` dùng `deform_conv2d`), `LVAM`, `Regressor`. |
 | **DSALVANet Utils** | `DSALVANet/utils/` | `model_helper.py` (load model), `data_preprocess.py` (resize 512x512 & pad đủ 3 box), `fsol_modules.py` (`vis_DSALVANet`), `PerSense_countr.py` (`vis_countr`). |
 | **CounTR** | `CounTR/models_mae_cross.py`, `CounTR/demo.py` | Counter MAE ViT + Cross-Attention (`load_image`, `run_one_image` theo sliding window 384px). |
@@ -65,3 +66,16 @@ Input: (Ảnh RGB, Tên class text)
 - DSALVANet: `DSALVANet/checkpoints/checkpoint_200.pth`
 - CounTR: `CounTR/output_allnew_dir/FSC147.pth` và `CounTR/output_allnew_dir/CARPK.pth`
 - CLIP (`openai/clip-vit-base-patch32`) & AnyUp (`wimmerth/anyup`): tự động tải qua HuggingFace / `torch.hub`.
+
+---
+
+## 5. Hai Cơ chế Cải tiến Training-Free (`CountZES+`, Opt-in)
+
+Cả hai cải tiến đều được tích hợp dạng cờ độc lập trong `countzes_core.py` (mặc định tắt để giữ nguyên hành vi CountZES Baseline):
+
+- **SDES (`--sdes`, *Spatial-Scale Diverse Exemplar Selection*):**
+  - *Giai đoạn 2:* Chạy Spatial NMS trên tập hộp đơn cá thể `B_single` trước bước đếm KDE (`--sdes_iou_thr 0.55`, `--sdes_max_keep 15`) để loại bỏ hộp SAM chồng lấn lặp lại, đồng thời áp hệ số phạt chồng lấn không gian với `DAE` (`--sdes_lambda_iou 0.6`).
+  - *Giai đoạn 3:* Kết hợp điểm đồng thuận cosine trong cụm đa số với phạt chồng lấn lên `[DAE, DGE]` và thưởng đa dạng kích thước theo log-scale (`--sdes_lambda_scale 0.15`) khi chọn `FCE`.
+- **SAM-MSC (`--sam_msc`, *SAM Mask Scale & Consistency*):**
+  - *Giai đoạn 3:* Lọc bỏ ứng viên có diện tích lệch quá `[1/2.5, 2.5]` lần hoặc cạnh ngắn nhỏ hơn `0.75` lần so với `DGE` (`--sam_msc_area_ratio`, `--sam_msc_min_side_ratio`) trước bước AnyUp & K-means, đồng thời tái sử dụng SAM feature cache.
+  - *Bước đếm cuối:* Tự kiểm định mật độ đơn vị trung bình trên bộ 3 mẫu `[DAE, DGE, FCE]` trong khoảng `[0.5, 2.5]` (`--sam_msc_unit_range`); nếu suy biến và `DGE` đồng thuận KDE, fallback an toàn về `DGE`.
